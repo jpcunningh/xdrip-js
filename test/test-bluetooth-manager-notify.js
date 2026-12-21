@@ -241,6 +241,35 @@ describe('BluetoothManager cycle reuse', () => {
     expect(m.keepScanning).to.equal(false);
     expect(m.devicePoller).to.equal(null);
   });
+
+  it('drops PropertiesChanged listeners for every service when the link ends', () => {
+    const released = [];
+    const helper = () => ({
+      removeListeners() { released.push(this); },
+    });
+    const cgmChar = { helper: helper(), removeAllListeners() {} };
+    const otherChar = { helper: helper(), removeAllListeners() {} };
+    const m = Object.create(BluetoothManager.prototype);
+    m.characteristicsMap = new Map([['cgm', cgmChar]]);
+    m.notifying = new WeakSet();
+    m.gattServer = {
+      helper: helper(),
+      _services: {
+        cgm: { helper: helper(), _characteristics: { a: cgmChar } },
+        gap: { helper: helper(), _characteristics: { b: otherChar } },
+      },
+    };
+    m.device = { helper: helper() };
+    m.keepScanning = false;
+    m.delegate = { didDisconnect() {} };
+
+    m.handleDisconnect();
+
+    expect(released).to.have.length(6);
+    expect(m.gattServer).to.equal(null);
+    expect(m.characteristicsMap.size).to.equal(0);
+    expect(m.device).to.equal(null);
+  });
 });
 
 // A real G7's advertising burst lasts up to ~26 s. At the edge of range
