@@ -199,6 +199,50 @@ describe('BluetoothManager.writeValueAndWait', () => {
   });
 });
 
+describe('BluetoothManager cycle reuse', () => {
+  function makeCycleManager() {
+    const m = Object.create(BluetoothManager.prototype);
+    m.seenDevices = new Set(['AA:BB:CC:DD:EE:01']);
+    m.characteristicsMap = new Map([['uuid', {}]]);
+    m.connectsAttempted = 7;
+    m.connectSuccess = true;
+    m.isConnecting = true;
+    m.checkingDevices = true;
+    m.lastDiscoveredAddress = 'AA:BB:CC:DD:EE:01';
+    m.lastDiscoveredTime = Date.now();
+    m.connectStartTime = Date.now();
+    m.device = { id: 'stale' };
+    m.keepScanning = true;
+    m.devicePoller = setInterval(() => {}, 100000);
+    m.stopDiscovery = async () => {};
+    return m;
+  }
+
+  it('clears discovery state so the same manager can scan again', async () => {
+    const m = makeCycleManager();
+    await m.resetForNextCycle();
+
+    expect(m.seenDevices.size).to.equal(0);
+    expect(m.connectsAttempted).to.equal(0);
+    expect(m.connectSuccess).to.equal(false);
+    expect(m.isConnecting).to.equal(false);
+    expect(m.checkingDevices).to.equal(false);
+    expect(m.lastDiscoveredAddress).to.equal(null);
+    expect(m.device).to.equal(null);
+    expect(m.characteristicsMap.size).to.equal(0);
+    expect(m.keepScanning).to.equal(false);
+    expect(m.devicePoller).to.equal(null);
+  });
+
+  it('stopScanning ends discovery without requiring a new manager', async () => {
+    const m = makeCycleManager();
+    await m.stopScanning();
+
+    expect(m.keepScanning).to.equal(false);
+    expect(m.devicePoller).to.equal(null);
+  });
+});
+
 // A real G7's advertising burst lasts up to ~26 s. At the edge of range
 // (RSSI -94 seen live) many adverts are lost and a 10 s connect attempt
 // timed out; allow most of a burst.

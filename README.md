@@ -41,9 +41,39 @@ const Transmitter = require('xdrip-js');
 
 // transmitterId is 6-character transmitter serial number for G6 or 4 digit serial number for G7
 // getMessagesCallback is callback function to return array of messages to send to transmitter
-// alternateBluetoothChannel is a boolean to use receiver BT channel if true - defaults to false
+// savedKey and macAddress are used for G7 reconnects
+// By default, constructing Transmitter starts scanning immediately. That keeps
+// the one-shot / separate-process flow working: handle disconnect, then exit.
 const transmitter = new Transmitter(transmitterId, getMessagesCallback, savedKey, macAddress, options);
 ```
+
+A single `Transmitter` object can also stay alive across read events. The higher-level application decides when to scan, based on the estimated transmitter wake time:
+
+```javascript
+const transmitter = new Transmitter(
+  transmitterId,
+  getMessagesCallback,
+  savedKey,
+  macAddress,
+  { autoStart: false },
+);
+
+transmitter.on('glucose', handleGlucose);
+transmitter.on('disconnect', () => {
+  // Cycle complete. Scanning stays stopped until start() is called again.
+});
+
+// Call when the next wake window begins
+await transmitter.start(); // listen() is an alias
+
+// Call to end a scan window early without destroying the object
+await transmitter.stop();
+
+// Call when the process is done with this transmitter
+await transmitter.shutdown();
+```
+
+`disconnect` still means the current cycle is complete. The next cycle starts only after `start()`.
 
 ### options
 ```
@@ -52,6 +82,7 @@ options = {
   sensorAddress: <string>,     // pin to only connect to this BT MAC
   warmUp: <bool>,              // warm up G7 crypto module prior to connect
   extraDataNoResponse: <bool>, // write extra data fragments without response - used for G7
+  autoStart: <bool>,           // start scanning in the constructor; defaults to true
 };
 ```
 
@@ -202,6 +233,8 @@ transmitter.on('calibrationData', callback(calibrationData));
 ```javascript
 transmitter.on('disconnect', callback());
 ```
+
+`disconnect` means the current read cycle is complete. Scanning stays stopped. A one-shot process may exit here. A long-lived application should keep the same `Transmitter` object and call `start()` for the next wake window.
 
 ### Supported Messages
 

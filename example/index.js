@@ -12,4 +12,6 @@ transmitter.on('glucose', (glucose) => console.log(`got glucose at ${glucose.rea
 transmitter.on('calibrationData', (calibration) => console.log(`calibration data: last calibrated at ${calibration.glucose} on ${calibration.date}`));
 transmitter.on('batteryStatus', (status) => console.log(`battery status: ${status.status}, voltagea: ${status.voltagea}, voltageb: ${status.voltageb}`));
 
+// One-shot flow: exit after the cycle completes. A long-lived application
+// can keep this Transmitter object and call transmitter.start() instead.
 transmitter.on('disconnect', process.exit);

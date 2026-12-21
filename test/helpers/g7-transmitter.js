@@ -15,11 +15,44 @@ class FakeBluetoothManager {
     this.deviceAddr = deviceAddr;
     this.written = [];
     this.replies = [];
+    this.keepScanning = false;
+    this.isConnecting = false;
+    this.device = null;
+    this.initializeCalls = 0;
+    this.resetCalls = 0;
+    this.stopCalls = 0;
+    this.unpairCalls = 0;
+    this.shutdownCalls = 0;
   }
 
-  async initializeBluetooth() { return this; }
+  async resetForNextCycle() {
+    this.resetCalls += 1;
+    this.keepScanning = false;
+    this.device = null;
+    this.isConnecting = false;
+  }
 
-  async unpairDevice() { return this; }
+  async initializeBluetooth() {
+    this.initializeCalls += 1;
+    this.keepScanning = true;
+    return this;
+  }
+
+  async unpairDevice() {
+    this.unpairCalls += 1;
+    return this;
+  }
+
+  async stopScanning() {
+    this.stopCalls += 1;
+    this.keepScanning = false;
+  }
+
+  async shutdown() {
+    this.shutdownCalls += 1;
+    this.keepScanning = false;
+    this.device = null;
+  }
 
   async setupNotification(characteristic, callback = null) {
     this.notificationCallbacks = this.notificationCallbacks || {};
