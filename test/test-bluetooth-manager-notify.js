@@ -212,6 +212,7 @@ describe('BluetoothManager cycle reuse', () => {
     m.lastDiscoveredTime = Date.now();
     m.connectStartTime = Date.now();
     m.device = { id: 'stale' };
+    m.deviceHelpers = new Set();
     m.keepScanning = true;
     m.devicePoller = setInterval(() => {}, 100000);
     m.stopDiscovery = async () => {};
@@ -269,6 +270,21 @@ describe('BluetoothManager cycle reuse', () => {
     expect(m.gattServer).to.equal(null);
     expect(m.characteristicsMap.size).to.equal(0);
     expect(m.device).to.equal(null);
+  });
+
+  it('releases a device listener even after the device reference was dropped', async () => {
+    const released = [];
+    const helper = {
+      removeListeners() { released.push(this); },
+    };
+    const m = makeCycleManager();
+    m.device = null;
+    m.deviceHelpers = new Set([helper]);
+
+    await m.resetForNextCycle();
+
+    expect(released).to.include(helper);
+    expect(m.deviceHelpers.size).to.equal(0);
   });
 });
 
